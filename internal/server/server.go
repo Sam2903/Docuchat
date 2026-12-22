@@ -1,0 +1,47 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"docuchat/internal/config"
+	"docuchat/internal/db"
+	"docuchat/internal/deps"
+	"docuchat/internal/handlers"
+	"docuchat/internal/llm"
+	"docuchat/internal/repositories"
+	"docuchat/internal/services"
+)
+
+func New(cfg config.Config, store *db.Store, provider llm.Provider) http.Handler {
+	r := gin.New()
+	r.Use(Logger(), Recovery(), CORS(cfg.AllowedOrigins))
+
+	handlers.InitHealthRoutes(r, store)
+
+	// Init Repos here
+	docuRepo := repositories.NewDocumentRepository(store)
+	chunkRepo := repositories.NewChunkRepo(store)
+
+	// Init Services here
+	docuSvc := services.NewDocumentService(docuRepo, chunkRepo)
+	deps := deps.DocuchatDeps{
+		DocuchatRepos: deps.DocuchatRepos{
+			DocumentRepo: docuRepo,
+			ChunkRepo:    chunkRepo,
+		},
+		DocuchatServices: deps.DocuchatServices{
+			DocumentService: docuSvc,
+		},
+	}
+
+	InitRoutes(r, deps)
+	return r
+}
+
+func InitRoutes(routerEngine *gin.Engine, deps deps.DocuchatDeps) {
+	v1 := routerEngine.Group("/api/v1")
+	handlers.InitDocumentRoutes(v1, deps)
+	handlers.InitAskRoutes(v1, deps)
+}
