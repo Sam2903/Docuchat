@@ -56,6 +56,26 @@ func (r *DocumentRepository) GetDocumentsByIds(ctx context.Context, ids []string
 	return documents, nil
 }
 
+func (r *DocumentRepository) GetAllDocuments(ctx context.Context) ([]*dbmodels.Documents, error) {
+	rows, err := r.DB.Query(ctx, `select id::text, name, status, created_at from documents`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	documents := make([]*dbmodels.Documents, 0)
+
+	for rows.Next() {
+		doc := &dbmodels.Documents{}
+		if err := rows.Scan(&doc.ID, &doc.Name, &doc.Status, &doc.CreatedAt); err != nil {
+			return nil, err
+		}
+		documents = append(documents, doc)
+	}
+
+	return documents, nil
+}
+
 func (r *DocumentRepository) UpdateStatus(ctx context.Context, id, status string) error {
 	tag, err := r.DB.Exec(ctx, `update documents set status = $2 where id = $1::uuid`, id, status)
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"docuchat/internal/ingest"
 	"docuchat/internal/repositories"
-	"errors"
 	"mime/multipart"
 
 	dbmodels "docuchat/internal/models/dbModels"
@@ -37,10 +36,17 @@ func (svc *DocumentService) UploadFile(ctx context.Context, fh *multipart.FileHe
 }
 
 func (svc *DocumentService) GetDocuments(ctx context.Context, documentIds []string) ([]*dbmodels.Documents, error) {
+	var err error
+	var documents []*dbmodels.Documents
 	if len(documentIds) == 0 {
-		return nil, errors.New("no ids provided")
+		documents, err = svc.docuRepo.GetAllDocuments(ctx)
+	} else {
+		documents, err = svc.docuRepo.GetDocumentsByIds(ctx, documentIds)
 	}
 
-	documents, err := svc.docuRepo.GetDocumentsByIds(ctx, documentIds)
 	return documents, err
+}
+
+func (svc *DocumentService) GetChunksByDocumentId(ctx context.Context, documentId string) ([]*dbmodels.Chunk, error) {
+	return svc.chunkRepo.ListByDocument(ctx, documentId)
 }
