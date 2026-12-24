@@ -38,7 +38,7 @@ func (r *ChunkRepository) InsertBatch(ctx context.Context, documentID string, ch
 }
 
 // ListByDocument returns chunks in reading order, without the large embedding column.
-func (r *ChunkRepository) ListByDocument(ctx context.Context, documentID string) ([]dbmodels.Chunk, error) {
+func (r *ChunkRepository) ListByDocument(ctx context.Context, documentID string) ([]*dbmodels.Chunk, error) {
 	rows, err := r.DB.Query(ctx,
 		`select id, document_id::text, page, chunk_index, content
 		 from chunks where document_id = $1::uuid order by chunk_index`, documentID)
@@ -47,9 +47,9 @@ func (r *ChunkRepository) ListByDocument(ctx context.Context, documentID string)
 	}
 	defer rows.Close()
 
-	out := []dbmodels.Chunk{}
+	out := []*dbmodels.Chunk{}
 	for rows.Next() {
-		var c dbmodels.Chunk
+		c := &dbmodels.Chunk{}
 		if err := rows.Scan(&c.ID, &c.DocumentID, &c.Page, &c.ChunkIndex, &c.Content); err != nil {
 			return nil, err
 		}
