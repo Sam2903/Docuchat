@@ -125,6 +125,7 @@ func (h *DocumentHandler) CreateDocument(c *gin.Context) {
 	fh, err := c.FormFile("0")
 	if err != nil {
 		Fail(c, 400, "Incorrect File", "incorrect document uploaded")
+		return
 	}
 	ctx := c.Request.Context()
 	documentId, uploadErr := h.docuSvc.UploadFile(ctx, fh)

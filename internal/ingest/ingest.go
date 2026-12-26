@@ -1,19 +1,14 @@
 package ingest
 
 import (
-	"bytes"
 	dbModels "docuchat/internal/models/dbModels"
 	"errors"
-	"fmt"
 	"io"
 	"mime/multipart"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	uuid "github.com/google/uuid"
-
-	"github.com/ledongthuc/pdf"
 )
 
 const (
@@ -33,6 +28,10 @@ var (
 type page struct {
 	number int
 	text   string
+}
+
+type Extractor interface {
+	Extract(data []byte) ([]page, error)
 }
 
 // ChunksFromUpload turns an uploaded file into chunks ready for InsertBatch.
@@ -71,47 +70,19 @@ func ChunksFromUpload(fh *multipart.FileHeader) (*dbModels.Documents, []*dbModel
 
 func extractPages(filename string, data []byte) ([]page, error) {
 	ext := strings.ToLower(filepath.Ext(filename))
+	var extractor Extractor
 	switch ext {
-	case ".PDF", ".pdf", ".docx":
-		return extractPDF(data)
+	case ".PDF", ".pdf":
+		extractor = &PDFExtractor{}
+	case ".docx":
+		extractor = &DocxExtractor{}
 	case ".txt", ".md":
-		if !utf8.Valid(data) {
-			return nil, ErrUnsupportedType
-		}
-		return []page{{number: 1, text: string(data)}}, nil // plain text counts as one page
+		extractor = &GeneralExtractor{}
 	default:
 		return nil, ErrUnsupportedType
 	}
-}
 
-func extractPDF(data []byte) (pages []page, err error) {
-	// The PDF library can panic on malformed files; turn that into an error.
-	defer func() {
-		if r := recover(); r != nil {
-			pages, err = nil, fmt.Errorf("could not parse PDF: %v", r)
-		}
-	}()
-
-	r, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return nil, err
-	}
-	n := r.NumPage()
-	if n > MaxPages {
-		return nil, ErrTooManyPages
-	}
-	for i := 1; i <= n; i++ {
-		p := r.Page(i)
-		if p.V.IsNull() {
-			continue
-		}
-		text, perr := p.GetPlainText(nil)
-		if perr != nil || strings.TrimSpace(text) == "" {
-			continue
-		}
-		pages = append(pages, page{number: i, text: text})
-	}
-	return pages, nil
+	return extractor.Extract(data)
 }
 
 // buildChunks splits each page separately (so a chunk never crosses a page)
