@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"docuchat/internal/config"
+	"strings"
 
 	"google.golang.org/genai"
 )
@@ -57,7 +58,7 @@ func (p *GeminiProvider) Embed(ctx context.Context, texts []string, taskType Tas
 	for _, t := range texts {
 		contents = append(contents, &genai.Content{
 			Parts: []*genai.Part{
-				{Text: string(t)},
+				{Text: string(strings.TrimSpace(t))},
 			},
 			Role: genai.RoleUser,
 		})

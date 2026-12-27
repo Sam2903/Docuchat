@@ -1,31 +1,33 @@
 package handlers
 
 import (
+	"docuchat/internal/constants"
 	"docuchat/internal/deps"
-	dbmodels "docuchat/internal/models/dbModels"
 	"docuchat/internal/models/response"
 	"docuchat/internal/services"
 	"strings"
-	"sync"
 
 	"github.com/gin-gonic/gin"
 )
 
 type DocumentHandler struct {
-	docuSvc *services.DocumentService
+	docuSvc  *services.DocumentService
+	embedSvc *services.EmbeddingService
 }
 
-func NewDocumentHandler(docuSvc *services.DocumentService) *DocumentHandler {
+func NewDocumentHandler(docuSvc *services.DocumentService, embedSvc *services.EmbeddingService) *DocumentHandler {
 	return &DocumentHandler{
-		docuSvc: docuSvc,
+		docuSvc:  docuSvc,
+		embedSvc: embedSvc,
 	}
 }
 
 func InitDocumentRoutes(routerGroup *gin.RouterGroup, docuchatDeps deps.DocuchatDeps) {
-	handler := NewDocumentHandler(docuchatDeps.DocuchatServices.DocumentService)
+	handler := NewDocumentHandler(docuchatDeps.DocuchatServices.DocumentService, docuchatDeps.DocuchatServices.EmbeddingService)
 	routerGroup.GET("/documents", handler.ListDocuments)
 	routerGroup.POST("/documents", handler.CreateDocument)
 	routerGroup.GET("/documents/:id", handler.GetDocumentById)
+	routerGroup.POST("/documents/:id/embed", handler.EmbedDocument)
 }
 
 // ListDocuments is a stub; it will read from the documents table.
@@ -64,38 +66,9 @@ func (h *DocumentHandler) GetDocumentById(c *gin.Context) {
 	documentId := c.Param("id")
 	ctx := c.Request.Context()
 
-	var document *dbmodels.Documents
-	var chunks []*dbmodels.Chunk
-
-	var docErr, chunkErr error
-
-	wg := sync.WaitGroup{}
-
-	wg.Add(2)
-
-	go func() {
-		defer wg.Done()
-		documents, err := h.docuSvc.GetDocuments(ctx, []string{documentId})
-		if len(documents) > 0 {
-			document = documents[0]
-		}
-		docErr = err
-	}()
-
-	go func() {
-		defer wg.Done()
-
-		chunks, chunkErr = h.docuSvc.GetChunksByDocumentId(ctx, documentId)
-	}()
-
-	wg.Wait()
-
-	if docErr != nil {
-		Fail(c, 404, "error while fetching document by id", docErr.Error())
-		return
-	}
-	if chunkErr != nil {
-		Fail(c, 404, "error while fetching document chunks", chunkErr.Error())
+	document, chunks, fetchErr := h.docuSvc.GetDocumentDataById(ctx, documentId)
+	if fetchErr != nil {
+		Fail(c, 404, "Error while fetching document data", fetchErr.Error())
 		return
 	}
 
@@ -118,6 +91,21 @@ func (h *DocumentHandler) GetDocumentById(c *gin.Context) {
 	response.Text = content
 	response.PageCount = page
 	OK(c, "Documents Data Fetched", response)
+}
+
+func (h *DocumentHandler) EmbedDocument(c *gin.Context) {
+	documentId := c.Param("id")
+	ctx := c.Request.Context()
+
+	err := h.embedSvc.EmbedDocument(ctx, documentId)
+	if err != nil {
+		Fail(c, 404, "Error while embedding document", err.Error())
+		return
+	}
+	OK(c, "Successfully Embedded the Document", map[string]string{
+		"documentId": documentId,
+		"status":     strings.ToUpper(constants.DocumentStatus_READY),
+	})
 }
 
 // CreateDocument is a stub. TODO: ingestion (extract text, chunk, embed, store).
