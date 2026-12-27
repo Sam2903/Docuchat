@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"fmt"
 
 	"docuchat/internal/db"
 	dbmodels "docuchat/internal/models/dbModels"
@@ -56,4 +57,34 @@ func (r *ChunkRepository) ListByDocument(ctx context.Context, documentID string)
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+func (r *ChunkRepository) UpdateChunkEmbeddings(ctx context.Context, chunks []*dbmodels.Chunk) error {
+	if len(chunks) == 0 {
+		return nil
+	}
+
+	tx, err := r.DB.BeginTxn(ctx) // or r.DB.BeginTx(ctx, nil) if using *sql.DB
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	const query = `
+		UPDATE chunks
+		SET embedding = $1
+		WHERE id = $2
+	`
+
+	for _, c := range chunks {
+		ct, err := tx.Exec(ctx, query, c.Embedding, c.ID)
+		if err != nil {
+			return fmt.Errorf("update embedding for chunk %v: %w", c.ID, err)
+		}
+		if ct.RowsAffected() == 0 {
+			return fmt.Errorf("chunk %v not found", c.ID)
+		}
+	}
+
+	return tx.Commit(ctx)
 }

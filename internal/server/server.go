@@ -29,6 +29,7 @@ func New(cfg config.Config, store *db.Store) http.Handler {
 
 	// Init Services here
 	docuSvc := services.NewDocumentService(docuRepo, chunkRepo)
+	embeddingSvc := services.NewEmbeddingService(geminiProvider, *docuSvc)
 
 	deps := deps.DocuchatDeps{
 		DocuchatRepos: deps.DocuchatRepos{
@@ -36,7 +37,8 @@ func New(cfg config.Config, store *db.Store) http.Handler {
 			ChunkRepo:    chunkRepo,
 		},
 		DocuchatServices: deps.DocuchatServices{
-			DocumentService: docuSvc,
+			DocumentService:  docuSvc,
+			EmbeddingService: embeddingSvc,
 		},
 		DocuchatProviders: deps.DocuchatProviders{
 			GeminiProvider: geminiProvider,

@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"docuchat/internal/constants"
 	dbModels "docuchat/internal/models/dbModels"
 	"errors"
 	"io"
@@ -54,7 +55,7 @@ func ChunksFromUpload(fh *multipart.FileHeader) (*dbModels.Documents, []*dbModel
 	document := &dbModels.Documents{
 		ID:     docId,
 		Name:   fh.Filename,
-		Status: "processing",
+		Status: constants.DocumentStatus_PROCESSING,
 	}
 
 	pages, err := extractPages(fh.Filename, data)

@@ -18,7 +18,8 @@ type DocuchatRepos struct {
 }
 
 type DocuchatServices struct {
-	DocumentService *services.DocumentService
+	DocumentService  *services.DocumentService
+	EmbeddingService *services.EmbeddingService
 }
 
 type DocuchatProviders struct {
