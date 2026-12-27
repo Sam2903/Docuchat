@@ -1,13 +1,15 @@
 package deps
 
 import (
+	"docuchat/internal/llm"
 	"docuchat/internal/repositories"
 	"docuchat/internal/services"
 )
 
 type DocuchatDeps struct {
-	DocuchatRepos    DocuchatRepos
-	DocuchatServices DocuchatServices
+	DocuchatRepos     DocuchatRepos
+	DocuchatServices  DocuchatServices
+	DocuchatProviders DocuchatProviders
 }
 
 type DocuchatRepos struct {
@@ -17,4 +19,8 @@ type DocuchatRepos struct {
 
 type DocuchatServices struct {
 	DocumentService *services.DocumentService
+}
+
+type DocuchatProviders struct {
+	GeminiProvider llm.Provider
 }

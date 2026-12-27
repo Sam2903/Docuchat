@@ -14,11 +14,14 @@ import (
 	"docuchat/internal/services"
 )
 
-func New(cfg config.Config, store *db.Store, provider llm.Provider) http.Handler {
+func New(cfg config.Config, store *db.Store) http.Handler {
 	r := gin.New()
 	r.Use(Logger(), Recovery(), CORS(cfg.AllowedOrigins))
 
 	handlers.InitHealthRoutes(r, store)
+
+	// LLM Providers
+	geminiProvider := llm.NewGeminiProvider(cfg)
 
 	// Init Repos here
 	docuRepo := repositories.NewDocumentRepository(store)
@@ -26,6 +29,7 @@ func New(cfg config.Config, store *db.Store, provider llm.Provider) http.Handler
 
 	// Init Services here
 	docuSvc := services.NewDocumentService(docuRepo, chunkRepo)
+
 	deps := deps.DocuchatDeps{
 		DocuchatRepos: deps.DocuchatRepos{
 			DocumentRepo: docuRepo,
@@ -33,6 +37,9 @@ func New(cfg config.Config, store *db.Store, provider llm.Provider) http.Handler
 		},
 		DocuchatServices: deps.DocuchatServices{
 			DocumentService: docuSvc,
+		},
+		DocuchatProviders: deps.DocuchatProviders{
+			GeminiProvider: geminiProvider,
 		},
 	}
 

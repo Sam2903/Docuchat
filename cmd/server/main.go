@@ -12,7 +12,6 @@ import (
 
 	"docuchat/internal/config"
 	"docuchat/internal/db"
-	"docuchat/internal/llm"
 	"docuchat/internal/server"
 )
 
@@ -29,11 +28,9 @@ func main() {
 	store := db.NewStore(pool) // pool may be nil
 	defer store.Close()
 
-	stub_provider := llm.NewStubProvider()
-
 	srv := &http.Server{
 		Addr:              "0.0.0.0:" + cfg.Port,
-		Handler:           server.New(cfg, store, stub_provider),
+		Handler:           server.New(cfg, store),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
